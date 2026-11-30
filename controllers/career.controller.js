@@ -77,7 +77,13 @@ const getAllCareers = async (req, res) => {
       {
         $facet: {
           metadata: [{ $count: 'total' }],
-          data: [{ $skip: (page - 1) * limit }, { $limit: limit }],
+          data: [
+            { $skip: (page - 1) * limit },
+            { $limit: limit },
+            // Exclude binary resume buffer from list responses — only the
+            // detail/download endpoints return it.
+            { $project: { 'resume.data': 0 } }
+          ],
         },
       },
     ]).allowDiskUse(true);

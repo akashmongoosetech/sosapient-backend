@@ -233,6 +233,8 @@ async function getCertificates(req, res) {
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
+      // List view shows summary columns; signature fields load on detail/edit.
+      .select('-hrHeadSignature -managerSignature')
       .lean();
 
     return res.json({

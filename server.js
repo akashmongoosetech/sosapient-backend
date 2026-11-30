@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
+const compression = require('compression');
 const path = require('path');
 require('dotenv').config();
 const subscriberRoutes = require('./routes/subscribers');
@@ -67,6 +68,12 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'Origin', 'X-Requested-With', 'Accept'],
   credentials: true
+}));
+
+// Compress all JSON responses (significant for large list endpoints)
+app.use(compression({
+  threshold: 1024,
+  level: 6
 }));
 
 // Leads CRM accepts large JSON imports — mounted before the global 1mb body

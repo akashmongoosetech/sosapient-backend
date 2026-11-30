@@ -7,6 +7,30 @@ function getBearerToken(req) {
   return null;
 }
 
+// Short-term in-memory cache for authenticated users to avoid a
+// User.findById() DB round-trip on every API request. TTL is 30 seconds
+// so role/password changes propagate quickly without hitting the DB
+// repeatedly during a single browsing session.
+const USER_CACHE_TTL_MS = 30_000;
+const userCache = new Map(); // userId => { expiresAt, user }
+
+function getCachedUser(userId) {
+  const entry = userCache.get(userId);
+  if (!entry || Date.now() > entry.expiresAt) {
+    userCache.delete(userId);
+    return null;
+  }
+  return entry.user;
+}
+
+function setCachedUser(userId, user) {
+  userCache.set(userId, { expiresAt: Date.now() + USER_CACHE_TTL_MS, user });
+}
+
+function clearCachedUser(userId) {
+  userCache.delete(userId);
+}
+
 // Authentication: valid JWT + user still exists. Attaches req.user. 401 otherwise.
 async function authenticateUser(req, res, next) {
   try {
@@ -34,12 +58,18 @@ async function authenticateUser(req, res, next) {
     if (payload.type !== 'access' || payload.tv === undefined) {
       return res.status(401).json({ success: false, message: 'Unauthorized: invalid token type' });
     }
-    const user = await User.findById(userId).lean();
+    // Check short-term cache first to avoid a DB round-trip on every request.
+    let user = getCachedUser(userId);
     if (!user) {
-      return res.status(401).json({ success: false, message: 'Unauthorized: user not found' });
+      user = await User.findById(userId).lean();
+      if (!user) {
+        return res.status(401).json({ success: false, message: 'Unauthorized: user not found' });
+      }
+      setCachedUser(userId, user);
     }
     // Token version check: bumped on password change / reuse detection.
     if ((user.tokenVersion || 0) !== payload.tv) {
+      clearCachedUser(userId);
       return res.status(401).json({ success: false, message: 'Unauthorized: session revoked' });
     }
     req.user = user;

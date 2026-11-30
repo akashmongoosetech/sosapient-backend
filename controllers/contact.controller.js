@@ -127,7 +127,13 @@ exports.getAllContacts = async (req, res) => {
       {
         $facet: {
           metadata: [{ $count: 'total' }],
-          data: [{ $skip: (page - 1) * limit }, { $limit: limit }],
+          data: [
+            { $skip: (page - 1) * limit },
+            { $limit: limit },
+            // Exclude large text fields from list responses — detail endpoint
+            // returns the full document.
+            { $project: { message: 0, emailDelivery: 0 } }
+          ],
         },
       },
     ]).allowDiskUse(true);

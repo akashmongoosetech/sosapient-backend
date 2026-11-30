@@ -348,6 +348,9 @@ async function getTrainings(req, res) {
       .sort({ displayOrder: -1, createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
+      // List view shows summary columns; full doc (description, curriculum, faqs)
+      // loads on detail/edit via GET /:id.
+      .select('-description -curriculum -faqs')
       .lean();
 
     return res.json({

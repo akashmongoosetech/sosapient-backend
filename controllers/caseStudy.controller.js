@@ -255,6 +255,9 @@ async function getCaseStudies(req, res) {
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
+      // List view shows summary columns; full doc (challenge, solution up to 5000 chars)
+      // loads on detail/edit via GET /:id.
+      .select('-challenge -solution')
       .lean();
 
     return res.json({
