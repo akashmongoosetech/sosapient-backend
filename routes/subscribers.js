@@ -4,6 +4,7 @@ const Subscriber = require('../models/Subscriber');
 const { authenticateUser, requireAdmin } = require('../middleware/auth');
 const { rateLimit } = require('../middleware/rateLimit');
 const { isHoneypotFilled } = require('../utils/honeypot');
+const { requireSectionAccess } = require('../middleware/rbac');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -41,8 +42,8 @@ router.post('/subscribe', rateLimit({ windowMs: 60000, max: 10 }), async (req, r
   }
 });
 
-// Get all subscribers (ADMIN only)
-router.get('/subscribers', authenticateUser, requireAdmin, async (req, res) => {
+// Get all subscribers (ADMIN or Manager - view only)
+router.get('/subscribers', authenticateUser, requireSectionAccess('subscribers', 'read'), async (req, res) => {
   try {
     const page = Math.min(Math.max(parseInt(req.query.page, 10) || 1, 1), 1000);
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 100);

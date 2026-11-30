@@ -742,7 +742,8 @@ const createBlog = async (req, res) => {
       author: parsedAuthor,
       status,
       featured: featured === 'true' || featured === true,
-      seo: parsedSeo
+      seo: parsedSeo,
+      createdBy: req.user && req.user._id ? req.user._id : undefined
     });
 
     try {

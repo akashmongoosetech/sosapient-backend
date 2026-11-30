@@ -185,6 +185,7 @@ async function createCaseStudy(req, res) {
     if (invalid) return sendError(res, invalid.status, invalid.message);
 
     const data = normalizeWrite(picked);
+    data.createdBy = req.user && req.user._id ? req.user._id : undefined;
     if (picked.slug !== undefined && String(picked.slug).trim() !== '') {
       // Explicit slug: reject duplicates with a clear error instead of silent rename
       const clean = buildSlug(picked.slug);

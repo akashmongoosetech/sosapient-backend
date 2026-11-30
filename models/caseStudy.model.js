@@ -107,6 +107,11 @@ const caseStudySchema = new mongoose.Schema({
   published: {
     type: Boolean,
     default: false
+  },
+  createdBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    index: true
   }
 }, {
   timestamps: true

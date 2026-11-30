@@ -181,6 +181,7 @@ async function createCertificate(req, res) {
     if (invalid) return sendError(res, invalid.status, invalid.message);
 
     const data = applyAuthorityDefaults(normalizeWrite(picked, null));
+    data.createdBy = req.user && req.user._id ? req.user._id : undefined;
     // Unique ID with collision retry
     for (let attempt = 0; attempt < 5; attempt++) {
       data.certificateId = generateCertificateId();

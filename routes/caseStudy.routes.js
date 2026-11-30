@@ -13,18 +13,20 @@ const {
 } = require('../controllers/caseStudy.controller');
 const { authenticateUser, requireAdmin } = require('../middleware/auth');
 const { rateLimit } = require('../middleware/rateLimit');
+const { requireSectionAccess, validateOwnership } = require('../middleware/rbac');
+const CaseStudy = require('../models/caseStudy.model');
 
 // Public read-only endpoints (published === true enforced in controller)
 router.get('/public', getPublishedCaseStudies);
 router.get('/public/categories', getPublishedCategories);
 router.get('/public/:slug', getPublishedCaseStudyBySlug);
 
-// Admin-only CRUD
-router.post('/', authenticateUser, requireAdmin, rateLimit({ windowMs: 60000, max: 20 }), createCaseStudy);
-router.get('/categories', authenticateUser, requireAdmin, getCaseStudyCategories);
-router.get('/', authenticateUser, requireAdmin, getCaseStudies);
-router.get('/:id', authenticateUser, requireAdmin, getCaseStudyById);
-router.put('/:id', authenticateUser, requireAdmin, rateLimit({ windowMs: 60000, max: 20 }), updateCaseStudy);
+// Admin and Manager CRUD
+router.post('/', authenticateUser, requireSectionAccess('caseStudies', 'create'), rateLimit({ windowMs: 60000, max: 20 }), createCaseStudy);
+router.get('/categories', authenticateUser, requireSectionAccess('caseStudies', 'read'), getCaseStudyCategories);
+router.get('/', authenticateUser, requireSectionAccess('caseStudies', 'read'), getCaseStudies);
+router.get('/:id', authenticateUser, requireSectionAccess('caseStudies', 'read'), getCaseStudyById);
+router.put('/:id', authenticateUser, requireSectionAccess('caseStudies', 'update_own'), validateOwnership(CaseStudy), rateLimit({ windowMs: 60000, max: 20 }), updateCaseStudy);
 router.delete('/:id', authenticateUser, requireAdmin, deleteCaseStudy);
 
 module.exports = router;

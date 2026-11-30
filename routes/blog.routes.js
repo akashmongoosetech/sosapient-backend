@@ -25,6 +25,8 @@ const {
 } = require('../controllers/blog.controller');
 const { authenticateUser, requireAdmin, optionalAuth } = require('../middleware/auth');
 const { rateLimit } = require('../middleware/rateLimit');
+const { requireSectionAccess, validateOwnership } = require('../middleware/rbac');
+const Blog = require('../models/blog.model');
 
 function handleUploadError(err, req, res, next) {
   if (!err) return next();
@@ -51,12 +53,12 @@ router.delete('/:blogId/comments/:commentId', authenticateUser, rateLimit({ wind
 router.post('/:blogId/comments/:commentId/vote', authenticateUser, rateLimit({ windowMs: 60000, max: 30 }), voteOnComment);
 router.post('/:blogId/comments/:commentId/like', authenticateUser, rateLimit({ windowMs: 60000, max: 30 }), likeComment);
 
-// Admin routes (JWT + ADMIN role)
-router.get('/admin', authenticateUser, requireAdmin, getAllBlogsAdmin);
+// Admin routes (JWT + ADMIN or Manager role)
+router.get('/admin', authenticateUser, requireSectionAccess('blogs', 'read'), getAllBlogsAdmin);
 // Full document for the edit form (must precede /:slug to avoid slug capture)
-router.get('/admin/:id', authenticateUser, requireAdmin, getBlogByIdAdmin);
-router.post('/', authenticateUser, requireAdmin, rateLimit({ windowMs: 60000, max: 20 }), upload.single('image'), handleUploadError, createBlog);
-router.put('/:id', authenticateUser, requireAdmin, upload.single('image'), handleUploadError, updateBlog);
+router.get('/admin/:id', authenticateUser, requireSectionAccess('blogs', 'read'), getBlogByIdAdmin);
+router.post('/', authenticateUser, requireSectionAccess('blogs', 'create'), rateLimit({ windowMs: 60000, max: 20 }), upload.single('image'), handleUploadError, createBlog);
+router.put('/:id', authenticateUser, requireSectionAccess('blogs', 'update_own'), validateOwnership(Blog), upload.single('image'), handleUploadError, updateBlog);
 router.delete('/:id', authenticateUser, requireAdmin, deleteBlog);
 router.post('/fix-placeholders', authenticateUser, requireAdmin, fixPlaceholderImages);
 router.post('/migrate-images', authenticateUser, requireAdmin, migrateImages);

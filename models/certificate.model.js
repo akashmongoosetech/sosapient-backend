@@ -127,6 +127,11 @@ const certificateSchema = new mongoose.Schema({
     type: String,
     enum: ['valid', 'revoked'],
     default: 'valid'
+  },
+  createdBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    index: true
   }
 }, {
   timestamps: true

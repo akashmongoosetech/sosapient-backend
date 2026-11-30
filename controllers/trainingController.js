@@ -281,6 +281,7 @@ async function createTraining(req, res) {
     if (invalid) return sendError(res, invalid.status, invalid.message);
 
     const data = normalizeWrite(picked, { isCreate: true });
+    data.createdBy = req.user && req.user._id ? req.user._id : undefined;
     if (data.paymentType === 'Paid' && !(Number(data.amount) > 0)) {
       return res.status(400).json({ success: false, message: 'Paid trainings require an amount greater than 0' });
     }

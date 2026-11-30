@@ -139,6 +139,7 @@ app.use('/uploads', express.static(uploadsDir, {
 
 // Import routes
 const authRoutes = require('./routes/auth.routes');
+const adminUserRoutes = require('./routes/admin/user.routes');
 const contactRoutes = require('./routes/contact.routes');
 const careerRoutes = require('./routes/career.routes');
 const blogRoutes = require('./routes/blog.routes');
@@ -173,6 +174,7 @@ app.get('/robots.txt', robots);
 
 // Use routes
 app.use('/api/auth', authRoutes);
+app.use('/api/admin/users', adminUserRoutes);
 app.use('/api/contact', contactRoutes);
 app.use('/api/career', careerRoutes);
 app.use('/api/blogs', blogRoutes);

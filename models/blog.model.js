@@ -74,6 +74,11 @@ const blogSchema = new mongoose.Schema({
     type: String,
     trim: true
   }],
+  createdBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    index: true
+  },
   readTime: {
     type: String,
     default: function() {

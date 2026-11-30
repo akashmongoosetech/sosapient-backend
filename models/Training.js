@@ -212,7 +212,12 @@ const trainingSchema = new mongoose.Schema({
     type: Number,
     default: 0
   },
-  seo: seoSchema
+  seo: seoSchema,
+  createdBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    index: true
+  }
 }, { timestamps: true });
 
 trainingSchema.index({ slug: 1 }, { unique: true });
