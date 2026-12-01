@@ -25,7 +25,7 @@ const {
 } = require('../controllers/blog.controller');
 const { authenticateUser, requireAdmin, optionalAuth } = require('../middleware/auth');
 const { rateLimit } = require('../middleware/rateLimit');
-const { requireSectionAccess, validateOwnership } = require('../middleware/rbac');
+const { requireSectionAccess, validateOwnership, setCreatedByFromAuth, stripCreatedBy } = require('../middleware/rbac');
 const Blog = require('../models/blog.model');
 
 function handleUploadError(err, req, res, next) {
