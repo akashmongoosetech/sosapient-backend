@@ -57,9 +57,9 @@ router.post('/:blogId/comments/:commentId/like', authenticateUser, rateLimit({ w
 router.get('/admin', authenticateUser, requireSectionAccess('blogs', 'read'), getAllBlogsAdmin);
 // Full document for the edit form (must precede /:slug to avoid slug capture)
 router.get('/admin/:id', authenticateUser, requireSectionAccess('blogs', 'read'), getBlogByIdAdmin);
-router.post('/', authenticateUser, requireSectionAccess('blogs', 'create'), rateLimit({ windowMs: 60000, max: 20 }), upload.single('image'), handleUploadError, createBlog);
-router.put('/:id', authenticateUser, requireSectionAccess('blogs', 'update_own'), validateOwnership(Blog), upload.single('image'), handleUploadError, updateBlog);
-router.delete('/:id', authenticateUser, requireAdmin, deleteBlog);
+router.post('/', authenticateUser, requireSectionAccess('blogs', 'create'), setCreatedByFromAuth, rateLimit({ windowMs: 60000, max: 20 }), upload.single('image'), handleUploadError, createBlog);
+router.put('/:id', authenticateUser, requireSectionAccess('blogs', 'update_own'), stripCreatedBy, validateOwnership(Blog), upload.single('image'), handleUploadError, updateBlog);
+router.delete('/:id', authenticateUser, requireSectionAccess('blogs', 'delete_own'), validateOwnership(Blog), deleteBlog);
 router.post('/fix-placeholders', authenticateUser, requireAdmin, fixPlaceholderImages);
 router.post('/migrate-images', authenticateUser, requireAdmin, migrateImages);
 

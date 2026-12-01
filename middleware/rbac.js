@@ -1,13 +1,13 @@
 const User = require('../models/User');
 
-const MANAGER_OWN_ACTIONS = ['update', 'create'];
+const MANAGER_OWN_ACTIONS = ['update', 'create', 'delete_own'];
 
 const PERMITTED_MANAGER_SECTIONS = {
   subscribers: ['read'],
-  blogs: ['read', 'create', 'update_own'],
-  caseStudies: ['read', 'create', 'update_own'],
-  certificates: ['read', 'create', 'update_own'],
-  training: ['read', 'create', 'update_own'],
+  blogs: ['read', 'create', 'update_own', 'delete_own'],
+  caseStudies: ['read', 'create', 'update_own', 'delete_own'],
+  certificates: ['read', 'create', 'update_own', 'delete_own'],
+  training: ['read', 'create', 'update_own', 'delete_own'],
   candidates: ['read']
 };
 
@@ -82,5 +82,24 @@ module.exports = {
   sectionAllowedFor,
   PERMITTED_MANAGER_SECTIONS,
   PERMITTED_ADMIN_SECTIONS,
-  MANAGER_OWN_ACTIONS
+  MANAGER_OWN_ACTIONS,
+  setCreatedByFromAuth,
+  stripCreatedBy
 };
+
+function setCreatedByFromAuth(req, res, next) {
+  if (req.body && typeof req.body === 'object') {
+    delete req.body.createdBy;
+  }
+  if (req.user && req.user._id) {
+    req.body.createdBy = req.user._id;
+  }
+  return next();
+}
+
+function stripCreatedBy(req, res, next) {
+  if (req.body && typeof req.body === 'object') {
+    delete req.body.createdBy;
+  }
+  return next();
+}
