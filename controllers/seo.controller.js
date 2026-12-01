@@ -109,13 +109,11 @@ async function sitemap(req, res) {
       })),
       ...serviceSlugs.map((slug) => ({
         loc: `${base}/services/${slug}`,
-        lastmod: new Date().toISOString().slice(0, 10),
         changefreq: 'monthly',
         priority: '0.8'
       })),
       ...industrySlugs.map((slug) => ({
         loc: `${base}/industries/${slug}`,
-        lastmod: new Date().toISOString().slice(0, 10),
         changefreq: 'monthly',
         priority: '0.8'
       })),
@@ -148,6 +146,16 @@ async function sitemap(req, res) {
 // GET /robots.txt — crawlable blog, admin/api excluded
 function robots(req, res) {
   const base = siteUrl();
+  const disallowRules = [
+    'Disallow: /admin',
+    'Disallow: /admin/*',
+    'Disallow: /api/',
+    'Disallow: /login',
+    'Disallow: /signup',
+    'Disallow: /thank-you',
+    'Disallow: /profile',
+    'Disallow: /verify/'
+  ];
   const txt = [
     'User-agent: *',
     'Allow: /',
@@ -166,14 +174,24 @@ function robots(req, res) {
     'Allow: /contact',
     'Disallow: /portfolio',
     'Allow: /privacy',
-    'Disallow: /admin',
-    'Disallow: /admin/*',
-    'Disallow: /api/',
-    'Disallow: /login',
-    'Disallow: /signup',
-    'Disallow: /thank-you',
-    'Disallow: /profile',
-    'Disallow: /verify/',
+    ...disallowRules,
+    '',
+    'User-agent: OAI-SearchBot',
+    'Allow: /',
+    ...disallowRules,
+    '',
+    'User-agent: PerplexityBot',
+    'Allow: /',
+    ...disallowRules,
+    '',
+    'User-agent: Perplexity-User',
+    'Allow: /',
+    ...disallowRules,
+    '',
+    'User-agent: ChatGPT-User',
+    'Allow: /',
+    ...disallowRules,
+    '',
     `Sitemap: ${base}/sitemap.xml`,
     ''
   ].join('\n');
