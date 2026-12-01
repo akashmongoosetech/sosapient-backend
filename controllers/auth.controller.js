@@ -15,7 +15,7 @@ function signAccessToken(user) {
   return jwt.sign(
     { sub: String(user._id), role: user.role, tv: user.tokenVersion || 0, type: 'access' },
     getJwtSecret(),
-    { expiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m' }
+    { expiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '7d' }
   );
 }
 
