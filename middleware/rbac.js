@@ -37,6 +37,9 @@ function requireSectionAccess(section, action) {
       return res.status(401).json({ success: false, message: 'Unauthorized: authentication required' });
     }
     const role = req.user.role;
+    // Admin has unrestricted access to all sections/actions; ownership is
+    // enforced separately by validateOwnership (which bypasses for Admin).
+    if (role === 'ADMIN') return next();
     if (!sectionAllowedFor(section, action, role)) {
       return res.status(403).json({ success: false, message: `Forbidden: ${role} access required for ${section} ${action}` });
     }
