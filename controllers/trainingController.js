@@ -2,6 +2,7 @@ const Training = require('../models/Training');
 const Enrollment = require('../models/Enrollment');
 const Payment = require('../models/Payment');
 const { buildSlug, isValidSlug, ensureUniqueSlug } = require('../utils/slug');
+const { invalidateResource } = require('../middleware/cache');
 
 function errDetail(error) {
   return process.env.NODE_ENV === 'production' ? undefined : (error ? error.message : undefined);
@@ -308,6 +309,10 @@ async function createTraining(req, res) {
         throw saveError;
       }
     }
+    // Invalidate training and category cache so next GET returns fresh data.
+    void invalidateResource('trainings');
+    void invalidateResource('categories');
+    void invalidateResource('dashboard');
     return res.status(201).json({ success: true, message: 'Training created successfully', data: doc });
   } catch (error) {
     if (error && error.status) return sendError(res, error.status, error.message, error);
@@ -342,16 +347,18 @@ async function getTrainings(req, res) {
       filter.$or = [{ title: rx }, { shortDescription: rx }, { category: rx }, { slug: rx }, { technologies: rx }];
     }
 
-    const total = await Training.countDocuments(filter);
+    const [items, total] = await Promise.all([
+      Training.find(filter)
+        .sort({ displayOrder: -1, createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        // List view shows summary columns; full doc (description, curriculum, faqs)
+        // loads on detail/edit via GET /:id.
+        .select('-description -curriculum -faqs')
+        .lean(),
+      Training.countDocuments(filter)
+    ]);
     const totalPages = Math.max(1, Math.ceil(total / limit));
-    const items = await Training.find(filter)
-      .sort({ displayOrder: -1, createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit)
-      // List view shows summary columns; full doc (description, curriculum, faqs)
-      // loads on detail/edit via GET /:id.
-      .select('-description -curriculum -faqs')
-      .lean();
 
     return res.json({
       success: true,
@@ -386,14 +393,16 @@ async function getPublishedTrainings(req, res) {
       filter.$or = [{ title: rx }, { shortDescription: rx }, { category: rx }, { slug: rx }, { technologies: rx }];
     }
 
-    const total = await Training.countDocuments(filter);
+    const [items, total] = await Promise.all([
+      Training.find(filter)
+        .select('title slug shortDescription featuredImage category duration trainingMode level technologies price paymentType amount currency isFree trainer certification createdAt')
+        .sort({ displayOrder: -1, createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      Training.countDocuments(filter)
+    ]);
     const totalPages = Math.max(1, Math.ceil(total / limit));
-    const items = await Training.find(filter)
-      .select('title slug shortDescription featuredImage category duration trainingMode level technologies price paymentType amount currency isFree trainer certification createdAt')
-      .sort({ displayOrder: -1, createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .lean();
 
     return res.json({
       success: true,
@@ -540,6 +549,10 @@ async function updateTraining(req, res) {
     if (!doc) {
       return res.status(404).json({ success: false, message: 'Training not found' });
     }
+    // Invalidate training and category cache so next GET returns fresh data.
+    void invalidateResource('trainings');
+    void invalidateResource('categories');
+    void invalidateResource('dashboard');
     return res.json({ success: true, message: 'Training updated successfully', data: doc });
   } catch (error) {
     if (error && error.status) return sendError(res, error.status, error.message, error);
@@ -583,6 +596,10 @@ async function deleteTraining(req, res) {
     if (!doc) {
       return res.status(404).json({ success: false, message: 'Training not found' });
     }
+    // Invalidate training and category cache so next GET returns fresh data.
+    void invalidateResource('trainings');
+    void invalidateResource('categories');
+    void invalidateResource('dashboard');
     return res.json({ success: true, message: 'Training deleted successfully' });
   } catch (error) {
     return sendError(res, 500, 'Error deleting training', error);
@@ -604,6 +621,9 @@ async function updateTrainingStatus(req, res) {
     if (!doc) {
       return res.status(404).json({ success: false, message: 'Training not found' });
     }
+    // Invalidate training cache so next GET returns fresh data.
+    void invalidateResource('trainings');
+    void invalidateResource('dashboard');
     return res.json({ success: true, message: `Training status updated to ${status}`, data: doc });
   } catch (error) {
     return sendError(res, 500, 'Error updating training status', error);

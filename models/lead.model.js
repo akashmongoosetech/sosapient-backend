@@ -36,6 +36,7 @@ leadSchema.index({ createdAt: -1 });
 // Compound indexes for the common visibility + sort/filter patterns in getLeads.
 leadSchema.index({ status: 1, createdAt: -1 });
 leadSchema.index({ city: 1, status: 1 });
+leadSchema.index({ status: 1, city: 1, createdAt: -1 });
 leadSchema.index({ dealId: 1, status: 1 });
 
 // Text index for the lead search $or query across title, categoryName, city.

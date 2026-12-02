@@ -4,6 +4,7 @@ const cors = require('cors');
 const compression = require('compression');
 const path = require('path');
 require('dotenv').config();
+const { isConfigured } = require('./utils/redisClient');
 const subscriberRoutes = require('./routes/subscribers');
 
 const app = express();
@@ -147,7 +148,9 @@ app.use('/uploads', express.static(uploadsDir, {
 // Import routes
 const authRoutes = require('./routes/auth.routes');
 const adminUserRoutes = require('./routes/admin/user.routes');
+const adminDashboardRoutes = require('./routes/admin/dashboard.routes');
 const contactRoutes = require('./routes/contact.routes');
+const { startPoller } = require('./workers/emailWorker');
 const careerRoutes = require('./routes/career.routes');
 const blogRoutes = require('./routes/blog.routes');
 const chatRoutes = require('./routes/chat.routes');
@@ -174,6 +177,16 @@ app.get('/ready', (req, res) => {
   res.status(ok ? 200 : 503).json({ success: ok, db: mongoose.connection.readyState });
 });
 
+// Redis health check: reports whether the cache layer is configured/reachable.
+app.get('/health/redis', (req, res) => {
+  const configured = isConfigured();
+  res.json({
+    success: true,
+    redis: configured ? 'configured' : 'not-configured',
+    message: configured ? 'Redis cache layer is configured' : 'Redis cache layer is not configured (falling back to MongoDB)'
+  });
+});
+
 // Dynamic SEO: sitemap (published posts) + robots (blog crawlable, admin excluded)
 const { sitemap, robots } = require('./controllers/seo.controller');
 app.get('/sitemap.xml', sitemap);
@@ -182,6 +195,7 @@ app.get('/robots.txt', robots);
 // Use routes
 app.use('/api/auth', authRoutes);
 app.use('/api/admin/users', adminUserRoutes);
+app.use('/api/admin', adminDashboardRoutes);
 app.use('/api/contact', contactRoutes);
 app.use('/api/career', careerRoutes);
 app.use('/api/blogs', blogRoutes);
@@ -223,6 +237,11 @@ const t0 = Date.now();
 mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 })
   .then(async () => {
     console.log(`Connected to MongoDB in ${Date.now() - t0}ms`);
+    if (isConfigured()) {
+      console.log('Redis cache layer configured');
+    } else {
+      console.log('Redis cache layer not configured (REDIS_REST_URL/REDIS_REST_TOKEN unset) — falling back to MongoDB');
+    }
     // Warm up indexes in the background so the first request
     // doesn't pay index-build cost inside the request.
     const models = [
@@ -281,6 +300,8 @@ mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 })
     const PORT = process.env.PORT || 5000;
     server = app.listen(PORT, () => {
       console.log(`Server is running on port ${PORT}`);
+      // Start durable email worker poller (MongoDB-backed outbox).
+      startPoller();
     });
   })
   .catch((error) => {
@@ -293,6 +314,9 @@ let server;
 const shutdown = async (signal) => {
   try {
     console.log(`${signal} received: closing server...`);
+    // Stop email worker poller first.
+    const { stopPoller } = require('./workers/emailWorker');
+    stopPoller();
     if (server && server.close) {
       await new Promise((resolve) => server.close(resolve));
     }

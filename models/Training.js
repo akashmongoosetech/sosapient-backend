@@ -222,6 +222,8 @@ const trainingSchema = new mongoose.Schema({
 
 trainingSchema.index({ slug: 1 }, { unique: true });
 trainingSchema.index({ status: 1, createdAt: -1 });
+trainingSchema.index({ status: 1, displayOrder: -1, createdAt: -1 });
+trainingSchema.index({ isFeatured: 1, status: 1, createdAt: -1 });
 trainingSchema.index({ category: 1, status: 1 });
 trainingSchema.index({ title: 'text', shortDescription: 'text', description: 'text', category: 'text', technologies: 'text' });
 

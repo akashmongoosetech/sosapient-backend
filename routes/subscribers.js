@@ -5,6 +5,7 @@ const { authenticateUser, requireAdmin } = require('../middleware/auth');
 const { rateLimit } = require('../middleware/rateLimit');
 const { isHoneypotFilled } = require('../utils/honeypot');
 const { requireSectionAccess } = require('../middleware/rbac');
+const { invalidateResource } = require('../middleware/cache');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -30,6 +31,9 @@ router.post('/subscribe', rateLimit({ windowMs: 60000, max: 10 }), async (req, r
     // Create new subscriber
     const subscriber = new Subscriber({ email: normalized });
     await subscriber.save();
+
+    // Invalidate dashboard cache so next summary fetch returns fresh stats.
+    void invalidateResource('dashboard');
 
     res.status(201).json({
       success: true,
@@ -74,6 +78,8 @@ router.delete('/subscribers/:id', authenticateUser, requireAdmin, async (req, re
     if (!subscriber) {
       return res.status(404).json({ success: false, message: 'Subscriber not found' });
     }
+    // Invalidate dashboard cache so next summary fetch returns fresh stats.
+    void invalidateResource('dashboard');
     res.json({ success: true, message: 'Subscriber deleted successfully' });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Error deleting subscriber' });
@@ -95,6 +101,9 @@ router.post('/unsubscribe', rateLimit({ windowMs: 60000, max: 10 }), async (req,
 
     subscriber.status = 'unsubscribed';
     await subscriber.save();
+
+    // Invalidate dashboard cache so next summary fetch returns fresh stats.
+    void invalidateResource('dashboard');
 
     res.json({ success: true, message: 'Successfully unsubscribed' });
   } catch (error) {

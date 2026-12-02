@@ -14,14 +14,15 @@ const {
 } = require('../controllers/trainingController');
 const { authenticateUser, requireAdmin } = require('../middleware/auth');
 const { rateLimit } = require('../middleware/rateLimit');
+const { cacheMiddleware } = require('../middleware/cache');
 const { requireSectionAccess, validateOwnership, setCreatedByFromAuth, stripCreatedBy } = require('../middleware/rbac');
 const Training = require('../models/Training');
 
 // Public read-only endpoints (published === true enforced in controller)
-router.get('/public', getPublishedTrainings);
-router.get('/public/categories', getPublishedCategories);
-router.get('/public/id/:id', getPublishedTrainingById);
-router.get('/public/:slug', getPublishedTrainingBySlug);
+router.get('/public', cacheMiddleware({ ttl: 180 }), getPublishedTrainings);
+router.get('/public/categories', cacheMiddleware({ ttl: 600 }), getPublishedCategories);
+router.get('/public/id/:id', cacheMiddleware({ ttl: 180 }), getPublishedTrainingById);
+router.get('/public/:slug', cacheMiddleware({ ttl: 180 }), getPublishedTrainingBySlug);
 
 // Admin and Manager CRUD
 router.post('/', authenticateUser, requireSectionAccess('training', 'create'), setCreatedByFromAuth, rateLimit({ windowMs: 60000, max: 20 }), createTraining);

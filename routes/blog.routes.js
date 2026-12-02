@@ -25,6 +25,7 @@ const {
 } = require('../controllers/blog.controller');
 const { authenticateUser, requireAdmin, optionalAuth } = require('../middleware/auth');
 const { rateLimit } = require('../middleware/rateLimit');
+const { cacheMiddleware } = require('../middleware/cache');
 const { requireSectionAccess, validateOwnership, setCreatedByFromAuth, stripCreatedBy } = require('../middleware/rbac');
 const Blog = require('../models/blog.model');
 
@@ -38,9 +39,9 @@ function handleUploadError(err, req, res, next) {
 }
 
 // Public routes
-router.get('/', getAllBlogs);
-router.get('/categories', getCategories);
-router.get('/featured', getFeaturedBlogs);
+router.get('/', cacheMiddleware({ ttl: 180 }), getAllBlogs);
+router.get('/categories', cacheMiddleware({ ttl: 600 }), getCategories);
+router.get('/featured', cacheMiddleware({ ttl: 300 }), getFeaturedBlogs);
 router.get('/stats', authenticateUser, requireAdmin, getBlogStats);
 router.post('/:id/like', rateLimit({ windowMs: 60000, max: 20 }), likeBlog);
 router.get('/:slug/comments', getCommentsBySlug);
@@ -64,6 +65,6 @@ router.post('/fix-placeholders', authenticateUser, requireAdmin, fixPlaceholderI
 router.post('/migrate-images', authenticateUser, requireAdmin, migrateImages);
 
 // This route should be last as it's most generic
-router.get('/:slug', getBlogBySlug);
+router.get('/:slug', cacheMiddleware({ ttl: 180 }), getBlogBySlug);
 
 module.exports = router;

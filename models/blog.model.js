@@ -155,6 +155,7 @@ blogSchema.pre('save', function(next) {
 // Index for better search performance
 blogSchema.index({ title: 'text', excerpt: 'text', content: 'text' });
 blogSchema.index({ category: 1, status: 1 });
+blogSchema.index({ status: 1, publishedAt: -1 });
 blogSchema.index({ publishedAt: -1 });
 blogSchema.index({ previousSlugs: 1 });
 blogSchema.index({ status: 1, featured: 1, publishedAt: -1 });

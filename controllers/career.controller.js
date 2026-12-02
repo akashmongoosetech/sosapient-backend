@@ -1,6 +1,7 @@
 const Career = require('../models/career.model');
-const { sendCareerEmails, summarise, persistDelivery } = require('../utils/emailService');
 const { isHoneypotFilled } = require('../utils/honeypot');
+const { invalidateResource } = require('../middleware/cache');
+const { enqueueEmailJob } = require('../utils/queue');
 
 function errMsg(error, fallback) {
   return process.env.NODE_ENV === 'production' ? fallback : (error.message || fallback);
@@ -43,15 +44,24 @@ const createCareer = async (req, res) => {
 
     const career = await Career.create(careerData);
 
-    // The application is stored. Email is best-effort: a delivery problem must
-    // never undo the saved application or be reported as a submission failure.
-    const delivery = await sendCareerEmails(career);
-    await persistDelivery(career, delivery);
+    // The application is stored. Email is delivered asynchronously via a
+    // durable job — a delivery problem never undoes the saved application or
+    // is reported as a submission failure.
+    const idempotencyKey = `career-${career._id}`;
+    await enqueueEmailJob({
+      type: 'career',
+      payload: { career },
+      idempotencyKey,
+      maxAttempts: 5
+    });
+
+    // Invalidate dashboard cache so next summary fetch returns fresh stats.
+    void invalidateResource('dashboard');
 
     res.status(201).json({
       success: true,
       data: stripResume(career),
-      delivery: summarise(delivery)
+      delivery: { visitor: 'queued', admin: 'queued' }
     });
   } catch (error) {
     // A validation failure is the caller's fault; anything else (a dropped
@@ -143,6 +153,8 @@ const updateCareer = async (req, res) => {
         message: 'Career application not found'
       });
     }
+    // Invalidate dashboard cache so next summary fetch returns fresh stats.
+    void invalidateResource('dashboard');
     res.status(200).json({
       success: true,
       data: career
@@ -165,6 +177,8 @@ const deleteCareer = async (req, res) => {
         message: 'Career application not found'
       });
     }
+    // Invalidate dashboard cache so next summary fetch returns fresh stats.
+    void invalidateResource('dashboard');
     res.status(200).json({
       success: true,
       message: 'Career application deleted successfully'

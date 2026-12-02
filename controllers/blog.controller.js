@@ -13,6 +13,7 @@ const {
   decodeDataImageUrl,
   localPathForUploadUrl
 } = require('../services/imageStorage');
+const { invalidateResource } = require('../middleware/cache');
 
 function escapeRegExp(value) {
   return String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').slice(0, 100);
@@ -764,6 +765,9 @@ const createBlog = async (req, res) => {
       // indexing is best-effort only
     }
 
+    // Invalidate blog cache so next GET returns fresh data.
+    void invalidateResource('blogs');
+    void invalidateResource('dashboard');
     res.status(201).json({
       success: true,
       message: 'Blog post created successfully',
@@ -1042,6 +1046,9 @@ const updateBlog = async (req, res) => {
       // indexing is best-effort only
     }
 
+    // Invalidate blog cache so next GET returns fresh data.
+    void invalidateResource('blogs');
+    void invalidateResource('dashboard');
     res.json({
       success: true,
       message: 'Blog post updated successfully',
@@ -1132,6 +1139,9 @@ const deleteBlog = async (req, res) => {
       // indexing is best-effort only
     }
 
+    // Invalidate blog cache so next GET returns fresh data.
+    void invalidateResource('blogs');
+    void invalidateResource('dashboard');
     res.json({
       success: true,
       message: 'Blog post deleted successfully'

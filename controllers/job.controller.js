@@ -1,6 +1,7 @@
 const Job = require('../models/job.model');
 const { generateUniqueSlug } = Job;
 const { sanitizeRichField } = require('../utils/sanitizeRichHtml');
+const { invalidateResource } = require('../middleware/cache');
 
 // Rich-text job fields: sanitize untrusted editor HTML before persistence.
 const RICH_FIELDS = ['description', 'requirements', 'responsibilities', 'benefits'];
@@ -29,6 +30,9 @@ function pickJob(body = {}) {
 const createJob = async (req, res) => {
   try {
     const job = await Job.create(sanitizeJobFields(pickJob(req.body)));
+    // Invalidate job cache so next GET returns fresh data.
+    void invalidateResource('jobs');
+    void invalidateResource('dashboard');
     res.status(201).json({ success: true, data: job });
   } catch (error) {
     res.status(400).json({ success: false, message: errMessage(error, 'Error creating job') });
@@ -43,8 +47,18 @@ const getAllJobs = async (req, res) => {
     if (status === 'open' || status === 'closed') filter.status = status;
     const page = Math.min(Math.max(parseInt(req.query.page, 10) || 1, 1), 1000);
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 100);
-    const jobs = await Job.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit);
-    const total = await Job.countDocuments(filter);
+    // List view excludes large rich-text arrays (description, requirements,
+    // responsibilities, benefits) — detail endpoint returns the full document.
+    const JOB_LIST_PROJ = 'title department location type salary experience status slug createdAt';
+    const [jobs, total] = await Promise.all([
+      Job.find(filter)
+        .select(JOB_LIST_PROJ)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      Job.countDocuments(filter)
+    ]);
     res.json({ success: true, data: jobs, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
   } catch (error) {
     res.status(500).json({ success: false, message: errMessage(error, 'Error fetching jobs') });
@@ -84,6 +98,9 @@ const updateJob = async (req, res) => {
     }
 
     await job.save();
+    // Invalidate job cache so next GET returns fresh data.
+    void invalidateResource('jobs');
+    void invalidateResource('dashboard');
     res.json({ success: true, data: job });
   } catch (error) {
     res.status(400).json({ success: false, message: errMessage(error, 'Error updating job') });
@@ -95,6 +112,9 @@ const deleteJob = async (req, res) => {
   try {
     const job = await Job.findByIdAndDelete(req.params.id);
     if (!job) return res.status(404).json({ success: false, message: 'Job not found' });
+    // Invalidate job cache so next GET returns fresh data.
+    void invalidateResource('jobs');
+    void invalidateResource('dashboard');
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ success: false, message: errMessage(error, 'Error deleting job') });

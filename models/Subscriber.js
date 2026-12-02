@@ -22,3 +22,5 @@ const subscriberSchema = new mongoose.Schema({
 module.exports = mongoose.model('Subscriber', subscriberSchema);
 
 subscriberSchema.index({ subscribedAt: -1 });
+subscriberSchema.index({ email: 1 }, { unique: true });
+subscriberSchema.index({ status: 1, subscribedAt: -1 });

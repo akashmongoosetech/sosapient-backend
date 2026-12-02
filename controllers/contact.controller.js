@@ -1,6 +1,7 @@
 const Contact = require('../models/contact.model');
-const { sendContactEmails, summarise, persistDelivery } = require('../utils/emailService');
 const { isHoneypotFilled } = require('../utils/honeypot');
+const { invalidateResource } = require('../middleware/cache');
+const { enqueueEmailJob } = require('../utils/queue');
 
 function errDetail(error) {
   return process.env.NODE_ENV === 'production' ? undefined : error.message;
@@ -85,18 +86,26 @@ exports.createContact = async (req, res) => {
 
     const contact = await Contact.create(picked);
 
-    // The enquiry is stored at this point. Email is best-effort and a delivery
-    // problem must never undo the saved enquiry, be retried into a duplicate, or
-    // be reported to the visitor as a submission failure.
-    const delivery = await sendContactEmails(contact);
-    await persistDelivery(contact, delivery);
+    // The enquiry is stored at this point. Email is delivered asynchronously
+    // via a durable job — a delivery problem never undoes the saved enquiry,
+    // is never retried into a duplicate, and is never reported as a failure.
+    const idempotencyKey = `contact-${contact._id}`;
+    await enqueueEmailJob({
+      type: 'contact',
+      payload: { contact },
+      idempotencyKey,
+      maxAttempts: 5
+    });
+
+    // Invalidate dashboard cache so next summary fetch returns fresh stats.
+    void invalidateResource('dashboard');
 
     res.status(201).json({
       success: true,
       message: 'Contact form submitted successfully',
       data: publicContact(contact),
-      // Statuses only — never the administrator address or any provider detail.
-      delivery: summarise(delivery)
+      // Email delivery is asynchronous — status is available via the job queue.
+      delivery: { visitor: 'queued', admin: 'queued' }
     });
   } catch (error) {
     if (error && error.name === 'ValidationError') {
@@ -195,6 +204,8 @@ exports.updateContact = async (req, res) => {
         message: 'Contact not found'
       });
     }
+    // Invalidate dashboard cache so next summary fetch returns fresh stats.
+    void invalidateResource('dashboard');
     res.status(200).json({
       success: true,
       data: contact
@@ -218,6 +229,8 @@ exports.deleteContact = async (req, res) => {
         message: 'Contact not found'
       });
     }
+    // Invalidate dashboard cache so next summary fetch returns fresh stats.
+    void invalidateResource('dashboard');
     res.status(200).json({
       success: true,
       message: 'Contact deleted successfully'
