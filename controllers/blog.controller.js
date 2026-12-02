@@ -766,8 +766,8 @@ const createBlog = async (req, res) => {
     }
 
     // Invalidate blog cache so next GET returns fresh data.
-    void invalidateResource('blogs');
-    void invalidateResource('dashboard');
+    await invalidateResource('blogs');
+    await invalidateResource('dashboard');
     res.status(201).json({
       success: true,
       message: 'Blog post created successfully',
@@ -968,7 +968,7 @@ const updateBlog = async (req, res) => {
     // Handle slug: manual override wins; otherwise regenerate only if title changed
     let previousImageFileId = null;
     {
-      const currentBlog = await Blog.findById(id).select('title slug previousSlugs imageFileId');
+      const currentBlog = await Blog.findById(id).select('title slug previousSlugs imageFileId publishedAt');
 
       if (!currentBlog) {
         return res.status(404).json({
@@ -996,6 +996,10 @@ const updateBlog = async (req, res) => {
         updateData.previousSlugs = history.slice(-20);
       } else {
         delete updateData.previousSlugs;
+      }
+
+      if (updateData.status === 'published' && !currentBlog.publishedAt) {
+        updateData.publishedAt = new Date();
       }
     }
 
@@ -1047,8 +1051,8 @@ const updateBlog = async (req, res) => {
     }
 
     // Invalidate blog cache so next GET returns fresh data.
-    void invalidateResource('blogs');
-    void invalidateResource('dashboard');
+    await invalidateResource('blogs');
+    await invalidateResource('dashboard');
     res.json({
       success: true,
       message: 'Blog post updated successfully',
@@ -1140,8 +1144,8 @@ const deleteBlog = async (req, res) => {
     }
 
     // Invalidate blog cache so next GET returns fresh data.
-    void invalidateResource('blogs');
-    void invalidateResource('dashboard');
+    await invalidateResource('blogs');
+    await invalidateResource('dashboard');
     res.json({
       success: true,
       message: 'Blog post deleted successfully'
